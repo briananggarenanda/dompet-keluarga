@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Dompet Keluarga</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.45 system-ui,sans-serif;background:#f6f6f4;color:#191919;max-width:480px;margin:auto;padding:16px 16px 90px}
+h1{font-size:19px}h2{font-size:13px;color:#777;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.5px}
+.card{background:#fff;border:1px solid #e8e8e4;border-radius:14px;padding:14px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.big{font-size:27px;font-weight:700}.mut{color:#777;font-size:13px}
+.bar{height:6px;background:#eee;border-radius:9px;margin:8px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:#191919}.over i{background:#c62828}.red{color:#c62828}
+input,select,button{font:inherit;width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;color:inherit;margin-bottom:8px}
+button{background:#191919;color:#fff;border:0;font-weight:600}
+button:disabled{opacity:.35}
+button.x{width:auto;background:none;color:#c62828;padding:2px 4px;margin:0;font-weight:400}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e8e8e4;display:flex;max-width:480px;margin:auto;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:#999;margin:0;border-radius:0}nav button.on{color:#191919}
+#alert{display:none;background:#c62828;color:#fff;padding:18px;border-radius:14px;margin:12px 0;font-weight:700}
+#alert button{background:#fff;color:#c62828;margin:12px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="row"><h1>Dompet Keluarga</h1><span class="mut" id="status"></span></div>
+<div id="alert"><div id="alertText"></div><button onclick="kirim({aksi:'muat'})">Coba lagi</button></div>
+
+<section id="login" hidden>
+  <h2>Sambungkan ke Google Sheets</h2>
+  <input id="url" placeholder="URL Web App (https://script.google.com/.../exec)">
+  <input id="kode" type="password" placeholder="Kode rahasia">
+  <button onclick="masuk()">Sambungkan</button>
+</section>
+
+<main id="app" hidden>
+  <section id="beranda">
+    <h2>Bulan</h2><input type="month" id="bulan" onchange="gambar()">
+    <div id="ringkas"></div>
+    <h2>Anggaran bulan ini</h2><div id="pos"></div>
+    <h2>Saldo simpanan</h2><div id="simpanan"></div>
+    <div id="utang"></div>
+  </section>
+
+  <section id="catat" hidden>
+    <h2>Catat transaksi</h2>
+    <select id="jenis" onchange="isiPos()">
+      <option value="keluar">Pengeluaran / bayar cicilan</option>
+      <option value="masuk">Pemasukan (gaji, THR)</option>
+      <option value="tabung">Sisihkan ke simpanan</option>
+      <option value="ambil">Ambil dari simpanan</option>
+    </select>
+    <select id="posPilih"></select>
+    <input id="nominal" inputmode="numeric" placeholder="Nominal (Rp)" oninput="this.value=angka(this.value)?angka(this.value).toLocaleString('id-ID'):''">
+    <input type="date" id="tanggal">
+    <input id="catatan" placeholder="Catatan (opsional)">
+    <button id="simpan" onclick="simpan()">Simpan</button>
+  </section>
+
+  <section id="rincian" hidden>
+    <h2>Rincian</h2>
+    <select id="mode" onchange="gambar()">
+      <option value="hari">Harian</option><option value="minggu">Mingguan</option><option value="bulan">Bulanan</option>
+    </select>
+    <div id="daftar"></div>
+    <button onclick="keluar()">Putuskan sambungan di HP ini</button>
+  </section>
+</main>
+
+<nav id="nav" hidden>
+  <button data-t="beranda" class="on">Beranda</button>
+  <button data-t="catat">Catat</button>
+  <button data-t="rincian">Rincian</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+let data = null, sibuk = false, rusak = false, idBaru = null;
+const ambilCfg = () => { try { return JSON.parse(localStorage.getItem('dompet')); } catch { return null; } };
+let cfg = ambilCfg();
+const rp = n => (n < 0 ? '-' : '') + 'Rp' + Math.abs(n).toLocaleString('id-ID');
+const angka = s => Number(String(s).replace(/\D/g, ''));
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const hariIni = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const jumlah = a => a.reduce((s, t) => s + t.nominal, 0);
+
+function kunci() {
+  const off = !navigator.onLine;
+  $('simpan').disabled = sibuk || rusak || off || !data;
+  document.querySelectorAll('button.x').forEach(b => b.disabled = sibuk || rusak || off);
+  $('status').textContent = sibuk ? 'Menyimpan / memuat…' : off ? 'Offline' : '';
+  $('alert').style.display = rusak || off ? 'block' : 'none';
+  $('alertText').textContent = off ? 'TIDAK ADA INTERNET. Semua transaksi diblokir.' : 'ERROR: ' + rusak + '. Semua transaksi diblokir.';
+}
+
+async function kirim(isi) {
+  if (sibuk || !cfg) return false;
+  sibuk = true; kunci();
+  try {
+    const r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ ...isi, kode: cfg.kode }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    data = j; rusak = false; tampil(); return true;
+  } catch (e) {
+    rusak = e.message;
+    if (e.message === 'Kode salah') { $('login').hidden = false; }
+    return false;
+  } finally { sibuk = false; kunci(); }
+}
+
+function tampil() {
+  $('login').hidden = true; $('app').hidden = false; $('nav').hidden = false;
+  if (!$('bulan').value) {
+    const kini = hariIni().slice(0, 7);
+    const awal = data.anggaran.map(a => a.mulai).sort()[0] || kini;
+    $('bulan').value = kini < awal ? awal : kini;
+  }
+  isiPos(); gambar();
+}
+
+function isiPos() {
+  if (!data) return;
+  const j = $('jenis').value, lama = $('posPilih').value;
+  const tipe = { keluar: ['keluar', 'utang'], tabung: ['tabung'], ambil: ['tabung'] }[j];
+  const list = j === 'masuk' ? ['Gaji', 'THR', 'Lainnya']
+    : [...new Set(data.anggaran.filter(a => tipe.includes(a.tipe)).map(a => a.pos)), ...(j === 'keluar' ? ['Lainnya'] : [])];
+  $('posPilih').innerHTML = list.map(p => `<option>${esc(p)}</option>`).join('');
+  if (list.includes(lama)) $('posPilih').value = lama;
+}
+
+const bar = (p, nama, pakai, target, ket) => `<div class="card"><div class="row"><b>${esc(nama)}</b><span>${rp(pakai)}</span></div>
+<div class="bar ${p > 1 ? 'over' : ''}"><i style="width:${Math.min(p, 1) * 100}%"></i></div><div class="mut">${ket} ${rp(target)}</div></div>`;
+
+function gambar() {
+  if (!data) return;
+  const bln = $('bulan').value, T = data.transaksi;
+  const B = T.filter(t => t.tanggal.startsWith(bln));
+  const masuk = jumlah(B.filter(t => t.jenis === 'masuk' || t.jenis === 'ambil'));
+  const keluar = jumlah(B.filter(t => t.jenis !== 'masuk' && t.jenis !== 'ambil'));
+  $('ringkas').innerHTML = `<div class="card"><div class="mut">Sisa uang bulan ini</div><div class="big ${masuk < keluar ? 'red' : ''}">${rp(masuk - keluar)}</div>
+  <div class="mut">Masuk ${rp(masuk)} · Keluar &amp; disisihkan ${rp(keluar)}</div></div>`;
+
+  const aktif = data.anggaran.filter(a => a.mulai <= bln && bln <= a.sampai);
+  $('pos').innerHTML = aktif.map(a => {
+    const pakai = jumlah(B.filter(t => t.pos === a.pos && t.jenis === (a.tipe === 'tabung' ? 'tabung' : 'keluar')));
+    return bar(a.nominal ? pakai / a.nominal : 0, a.pos, pakai, a.nominal, a.tipe === 'tabung' ? 'target' : 'dari anggaran');
+  }).join('') || '<div class="card mut">Belum ada anggaran untuk bulan ini.</div>';
+
+  const nama = [...new Set(data.anggaran.filter(a => a.tipe === 'tabung').map(a => a.pos))];
+  $('simpanan').innerHTML = nama.map(p => {
+    const s = jumlah(T.filter(t => t.pos === p && t.jenis === 'tabung')) - jumlah(T.filter(t => t.pos === p && t.jenis === 'ambil'));
+    return `<div class="card row"><span>${esc(p)}</span><b>${rp(s)}</b></div>`;
+  }).join('');
+
+  const bulanKe = s => { const [y, m] = s.split('-').map(Number); return y * 12 + m; };
+  $('utang').innerHTML = data.anggaran.filter(a => a.tipe === 'utang').map(a => {
+    const total = a.nominal * (bulanKe(a.sampai) - bulanKe(a.mulai) + 1);
+    const bayar = jumlah(T.filter(t => t.pos === a.pos && t.jenis === 'keluar'));
+    return '<h2>Utang</h2>' + bar(bayar / total, a.pos + ' (terbayar)', bayar, Math.max(total - bayar, 0), 'sisa utang');
+  }).join('');
+
+  const mode = $('mode').value, grup = {};
+  const kunciGrup = t => {
+    if (mode === 'bulan') return t.tanggal.slice(0, 7);
+    if (mode === 'hari') return t.tanggal;
+    const d = new Date(t.tanggal + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+    return 'Minggu mulai ' + d.toISOString().slice(0, 10);
+  };
+  [...T].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).forEach(t => (grup[kunciGrup(t)] ||= []).push(t));
+  $('daftar').innerHTML = Object.entries(grup).map(([k, l]) => `<div class="card"><div class="row"><b>${esc(k)}</b><span class="mut">belanja ${rp(jumlah(l.filter(t => t.jenis === 'keluar')))}</span></div>` +
+    l.map(t => `<div class="row" style="margin-top:10px"><div>${esc(t.pos)}<div class="mut">${esc(t.tanggal)} · ${esc(t.jenis)} ${esc(t.catatan)}</div></div>
+    <div style="text-align:right">${rp(t.nominal)}<br><button class="x" data-id="${esc(t.id)}">hapus</button></div></div>`).join('') + '</div>').join('')
+    || '<div class="card mut">Belum ada transaksi.</div>';
+  kunci();
+}
+
+async function simpan() {
+  const nominal = angka($('nominal').value);
+  if (!nominal || !$('tanggal').value) return alert('Isi nominal dan tanggal dulu.');
+  idBaru ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 8); // id sama saat diulang, jadi tidak dobel
+  const ok = await kirim({ aksi: 'tambah', data: { id: idBaru, tanggal: $('tanggal').value, jenis: $('jenis').value, pos: $('posPilih').value, nominal, catatan: $('catatan').value } });
+  if (ok) { idBaru = null; $('nominal').value = $('catatan').value = ''; $('bulan').value = $('tanggal').value.slice(0, 7); gambar(); buka('beranda'); }
+}
+
+function masuk() {
+  const url = $('url').value.trim(), kode = $('kode').value;
+  if (!url.startsWith('https://script.google.com/') || !kode) return alert('URL atau kode belum benar.');
+  cfg = { url, kode };
+  try { localStorage.setItem('dompet', JSON.stringify(cfg)); } catch {}
+  rusak = false; kirim({ aksi: 'muat' });
+}
+function keluar() { if (confirm('Putuskan sambungan? Data di Sheets tetap aman.')) { localStorage.removeItem('dompet'); location.reload(); } }
+function buka(t) {
+  ['beranda', 'catat', 'rincian'].forEach(s => $(s).hidden = s !== t);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => buka(b.dataset.t));
+$('daftar').onclick = e => { const id = e.target.dataset.id; if (id && confirm('Hapus transaksi ini?')) kirim({ aksi: 'hapus', id }); };
+addEventListener('online', () => { kunci(); kirim({ aksi: 'muat' }); });
+addEventListener('offline', kunci);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) kirim({ aksi: 'muat' }); });
+$('tanggal').value = hariIni();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (cfg) kirim({ aksi: 'muat' }); else $('login').hidden = false;
+kunci();
+</script>
+</body>
+</html>
