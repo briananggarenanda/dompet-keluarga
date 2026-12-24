@@ -83,6 +83,8 @@ const $ = id => document.getElementById(id);
 let data = null, sibuk = false, rusak = false, idBaru = null;
 const ambilCfg = () => { try { return JSON.parse(localStorage.getItem('dompet')); } catch { return null; } };
 let cfg = ambilCfg();
+const KATEGORI = ['Makan & Dapur', 'Listrik & Air', 'Gas & Galon', 'Kontrakan / Rumah', 'Bensin & Transport', 'Pulsa & Internet', 'Kebutuhan Anak', 'Pendidikan Anak', 'Kesehatan & Obat', 'Perlengkapan Rumah', 'Pakaian', 'Jajan & Makan Luar', 'Rokok', 'Hiburan', 'Sosial & Kondangan', 'Zakat & Sedekah', 'Bantu Orang Tua', 'Servis Kendaraan', 'Pajak & Iuran'];
+const UMUM = 'Kebutuhan Keluarga';
 const rp = n => (n < 0 ? '-' : '') + 'Rp' + Math.abs(n).toLocaleString('id-ID');
 const angka = s => Number(String(s).replace(/\D/g, ''));
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -127,8 +129,10 @@ function isiPos() {
   if (!data) return;
   const j = $('jenis').value, lama = $('posPilih').value;
   const tipe = { keluar: ['keluar', 'utang'], tabung: ['tabung'], ambil: ['tabung'] }[j];
-  const list = j === 'masuk' ? ['Gaji', 'THR', 'Lainnya']
-    : [...new Set(data.anggaran.filter(a => tipe.includes(a.tipe)).map(a => a.pos)), ...(j === 'keluar' ? ['Lainnya'] : [])];
+  const dariSheet = j === 'masuk' ? [] : data.anggaran.filter(a => tipe.includes(a.tipe)).map(a => a.pos);
+  const list = j === 'masuk' ? ['Gaji', 'THR', 'Bonus', 'Penghasilan Sampingan', 'Lainnya']
+    : j === 'keluar' ? [...new Set([...dariSheet.filter(p => p !== UMUM), ...KATEGORI, 'Lainnya'])]
+    : [...new Set(dariSheet)];
   $('posPilih').innerHTML = list.map(p => `<option>${esc(p)}</option>`).join('');
   if (list.includes(lama)) $('posPilih').value = lama;
 }
@@ -146,10 +150,17 @@ function gambar() {
   <div class="mut">Masuk ${rp(masuk)} · Keluar &amp; disisihkan ${rp(keluar)}</div></div>`;
 
   const aktif = data.anggaran.filter(a => a.mulai <= bln && bln <= a.sampai);
-  $('pos').innerHTML = aktif.map(a => {
-    const pakai = jumlah(B.filter(t => t.pos === a.pos && t.jenis === (a.tipe === 'tabung' ? 'tabung' : 'keluar')));
+  const sendiri = aktif.filter(a => a.tipe !== 'tabung' && a.pos !== UMUM).map(a => a.pos);
+  const harian = B.filter(t => t.jenis === 'keluar' && !sendiri.includes(t.pos) && !data.anggaran.some(a => a.tipe === 'utang' && a.pos === t.pos));
+  const perKategori = {};
+  harian.forEach(t => perKategori[t.pos] = (perKategori[t.pos] || 0) + t.nominal);
+  const rincianKategori = Object.entries(perKategori).sort((a, b) => b[1] - a[1])
+    .map(([p, n]) => `<div class="card row"><span>${esc(p)}</span><b>${rp(n)}</b></div>`).join('');
+  $('pos').innerHTML = (aktif.map(a => {
+    const pakai = jumlah(a.pos === UMUM ? harian : B.filter(t => t.pos === a.pos && t.jenis === (a.tipe === 'tabung' ? 'tabung' : 'keluar')));
     return bar(a.nominal ? pakai / a.nominal : 0, a.pos, pakai, a.nominal, a.tipe === 'tabung' ? 'target' : 'dari anggaran');
-  }).join('') || '<div class="card mut">Belum ada anggaran untuk bulan ini.</div>';
+  }).join('') || '<div class="card mut">Belum ada anggaran untuk bulan ini.</div>')
+    + (rincianKategori ? '<h2>Pengeluaran per kategori</h2>' + rincianKategori : '');
 
   const nama = [...new Set(data.anggaran.filter(a => a.tipe === 'tabung').map(a => a.pos))];
   $('simpanan').innerHTML = nama.map(p => {
