@@ -36,6 +36,18 @@ nav button[data-t=catat]{white-space:nowrap;background:var(--hijau);color:#fff;b
 #alert{display:none;position:fixed;inset:0;z-index:9;background:var(--merah);color:#fff;padding:32px;flex-direction:column;justify-content:center;text-align:center;font-weight:700;font-size:18px}
 #alert.tunggu{background:var(--hijau)}#alert button{background:#fff;color:#1c241f;margin:12px 0 0}
 [hidden]{display:none!important}
+@keyframes naik{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes isi{from{width:0}}
+@keyframes pudar{from{opacity:0}}
+.masuk>*{animation:naik .32s cubic-bezier(.2,.7,.2,1) backwards}
+.masuk>:nth-child(n+3){animation-delay:.04s}.masuk>:nth-child(n+5){animation-delay:.08s}.masuk>:nth-child(n+7){animation-delay:.12s}
+.masuk .bar i{animation:isi .6s ease-out .1s backwards}
+button{transition:transform .12s,background-color .2s,border-color .2s,color .2s,opacity .2s;-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active{transform:scale(.95)}
+#alert{animation:pudar .2s}
+#toast{position:fixed;left:50%;bottom:90px;z-index:8;background:#1c241f;color:#fff;padding:10px 18px;border-radius:30px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,12px);transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -87,6 +99,8 @@ nav button[data-t=catat]{white-space:nowrap;background:var(--hijau);color:#fff;b
     <button onclick="keluar()">Putuskan sambungan di HP ini</button>
   </section>
 </main>
+
+<div id="toast" role="status"></div>
 
 <nav id="nav" hidden>
   <button data-t="beranda" class="on">Beranda</button>
@@ -163,7 +177,18 @@ function unduh() {
   a.click();
 }
 
+let jamToast;
+function toast(pesan) {
+  $('toast').textContent = pesan; $('toast').classList.add('on');
+  clearTimeout(jamToast); jamToast = setTimeout(() => $('toast').classList.remove('on'), 2000);
+}
+// animasi hanya saat pindah menu, supaya tidak berkedip tiap sinkron di belakang layar
+function animasi(id) {
+  const el = $(id); el.classList.remove('masuk'); void el.offsetWidth; el.classList.add('masuk');
+  clearTimeout(el.jam); el.jam = setTimeout(() => el.classList.remove('masuk'), 900);
+}
 function tampil() {
+  const pertama = $('app').hidden;
   $('login').hidden = true; $('app').hidden = false; $('nav').hidden = false;
   if (!$('bulan').value) {
     const kini = hariIni().slice(0, 7);
@@ -171,6 +196,7 @@ function tampil() {
     $('bulan').value = kini < awal ? awal : kini;
   }
   isiPos(); gambar();
+  if (pertama) animasi('beranda');
 }
 
 function isiPos() {
@@ -262,7 +288,7 @@ async function simpan() {
   // isian disimpan dulu di HP, lalu dikirim persis sama sampai server mengonfirmasi
   const bulan = tunda.tanggal.slice(0, 7);
   $('nominal').value = $('catatan').value = '';
-  if (await kirim({ aksi: 'tambah', data: tunda })) { $('bulan').value = bulan; gambar(); buka('beranda'); }
+  if (await kirim({ aksi: 'tambah', data: tunda })) { $('bulan').value = bulan; gambar(); buka('beranda'); toast('✓ Tersimpan'); }
 }
 
 function masuk() {
@@ -280,10 +306,11 @@ function keluar() {
 function buka(t) {
   ['beranda', 'catat', 'rincian'].forEach(s => $(s).hidden = s !== t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  animasi(t);
   scrollTo(0, 0);
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => buka(b.dataset.t));
-$('daftar').onclick = e => { const id = e.target.dataset.id; if (id && confirm('Hapus transaksi ini?')) kirim({ aksi: 'hapus', id }); };
+$('daftar').onclick = e => { const id = e.target.dataset.id; if (id && confirm('Hapus transaksi ini?')) kirim({ aksi: 'hapus', id }).then(ok => ok && toast('Transaksi dihapus')); };
 addEventListener('online', segarkan);
 addEventListener('offline', () => { segar = false; kunci(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) segarkan(); });
