@@ -22,14 +22,15 @@ button:disabled{opacity:.35}
 button.x{width:auto;background:none;color:#c62828;padding:2px 4px;margin:0;font-weight:400}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e8e8e4;display:flex;max-width:480px;margin:auto;padding-bottom:env(safe-area-inset-bottom)}
 nav button{background:none;color:#999;margin:0;border-radius:0}nav button.on{color:#191919}
-#alert{display:none;background:#c62828;color:#fff;padding:18px;border-radius:14px;margin:12px 0;font-weight:700}
+#alert{display:none;position:fixed;inset:0;z-index:9;background:#c62828;color:#fff;padding:32px;flex-direction:column;justify-content:center;text-align:center;font-weight:700;font-size:18px}
+#alert.tunggu{background:#191919}
 #alert button{background:#fff;color:#c62828;margin:12px 0 0}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="row"><h1>Dompet Keluarga</h1><span class="mut" id="status"></span></div>
-<div id="alert"><div id="alertText"></div><button onclick="kirim({aksi:'muat'})">Coba lagi</button></div>
+<div id="alert"><div id="alertText"></div><button id="ulang" onclick="segarkan()">Coba lagi</button><button id="unduh" onclick="unduh()">Unduh cadangan</button><button id="ganti" onclick="keluar()">Ganti URL / kode</button></div>
 
 <section id="login" hidden>
   <h2>Sambungkan ke Google Sheets</h2>
@@ -68,6 +69,7 @@ nav button{background:none;color:#999;margin:0;border-radius:0}nav button.on{col
       <option value="hari">Harian</option><option value="minggu">Mingguan</option><option value="bulan">Bulanan</option>
     </select>
     <div id="daftar"></div>
+    <button onclick="unduh()">Unduh cadangan data</button>
     <button onclick="keluar()">Putuskan sambungan di HP ini</button>
   </section>
 </main>
@@ -80,7 +82,10 @@ nav button{background:none;color:#999;margin:0;border-radius:0}nav button.on{col
 
 <script>
 const $ = id => document.getElementById(id);
-let data = null, sibuk = false, rusak = false, idBaru = null;
+let data = null, sibuk = false, rusak = false, segar = false, antre = Promise.resolve();
+const baca = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const tulis = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+let tunda = baca('dompet-tunda'); // transaksi yang belum dikonfirmasi server
 const ambilCfg = () => { try { return JSON.parse(localStorage.getItem('dompet')); } catch { return null; } };
 let cfg = ambilCfg();
 const KATEGORI = ['Makan & Dapur', 'Listrik & Air', 'Gas & Galon', 'Kontrakan / Rumah', 'Bensin & Transport', 'Pulsa & Internet', 'Kebutuhan Anak', 'Pendidikan Anak', 'Kesehatan & Obat', 'Perlengkapan Rumah', 'Pakaian', 'Jajan & Makan Luar', 'Rokok', 'Hiburan', 'Sosial & Kondangan', 'Zakat & Sedekah', 'Bantu Orang Tua', 'Servis Kendaraan', 'Pajak & Iuran'];
@@ -93,26 +98,52 @@ const jumlah = a => a.reduce((s, t) => s + t.nominal, 0);
 
 function kunci() {
   const off = !navigator.onLine;
-  $('simpan').disabled = sibuk || rusak || off || !data;
-  document.querySelectorAll('button.x').forEach(b => b.disabled = sibuk || rusak || off);
-  $('status').textContent = sibuk ? 'Menyimpan / memuat…' : off ? 'Offline' : '';
-  $('alert').style.display = rusak || off ? 'block' : 'none';
-  $('alertText').textContent = off ? 'TIDAK ADA INTERNET. Semua transaksi diblokir.' : 'ERROR: ' + rusak + '. Semua transaksi diblokir.';
+  const tunggu = !off && !rusak && !!cfg && !segar;
+  const tutup = !!cfg && $('login').hidden && (off || !!rusak || tunggu);
+  $('simpan').disabled = sibuk || rusak || off || !segar || !!tunda;
+  document.querySelectorAll('button.x').forEach(b => b.disabled = sibuk || rusak || off || !segar);
+  $('status').textContent = sibuk ? 'Menyimpan / memuat…' : '';
+  $('alert').style.display = tutup ? 'flex' : 'none';
+  $('alert').className = tunggu ? 'tunggu' : '';
+  $('ulang').hidden = $('unduh').hidden = $('ganti').hidden = tunggu;
+  $('alertText').textContent = (off ? 'TIDAK ADA INTERNET. Semua transaksi dikunci.' : rusak ? 'ERROR: ' + rusak + '. Semua transaksi dikunci.' : 'Menyamakan data dengan Google Sheets…')
+    + (tunda && !tunggu ? ' Ada 1 transaksi (' + tunda.pos + ' ' + rp(tunda.nominal) + ') yang belum terkonfirmasi, akan dikirim ulang otomatis.' : '');
 }
 
-async function kirim(isi) {
-  if (sibuk || !cfg) return false;
+async function jalan(isi) {
+  if (!cfg) return false;
   sibuk = true; kunci();
+  const c = new AbortController(), batas = setTimeout(() => c.abort(), 30000);
   try {
-    const r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ ...isi, kode: cfg.kode }) });
+    const r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ ...isi, kode: cfg.kode }), signal: c.signal });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error);
-    data = j; rusak = false; tampil(); return true;
+    if (isi.aksi === 'tambah') {
+      // baru dianggap tersimpan kalau id-nya benar-benar ada (atau sudah sengaja dihapus)
+      if (!j.transaksi.some(t => t.id === isi.data.id) && !(j.terhapus || []).includes(isi.data.id)) throw new Error('Server tidak mengonfirmasi transaksi');
+      tunda = null; tulis('dompet-tunda', null);
+    }
+    data = j; rusak = false; segar = true; tulis('dompet-data', j); tampil(); return true;
   } catch (e) {
-    rusak = e.message;
-    if (e.message === 'Kode salah') { $('login').hidden = false; }
+    segar = false;
+    rusak = e.name === 'AbortError' ? 'Server terlalu lama menjawab' : e.message;
+    if (e.message === 'Kode salah') $('login').hidden = false;
     return false;
-  } finally { sibuk = false; kunci(); }
+  } finally { clearTimeout(batas); sibuk = false; kunci(); }
+}
+// permintaan dijalankan bergiliran, tidak saling menimpa
+function kirim(isi) { return antre = antre.then(() => jalan(isi)); }
+async function segarkan() {
+  if (!navigator.onLine) return kunci();
+  if (tunda && !await kirim({ aksi: 'tambah', data: tunda })) return;
+  await kirim({ aksi: 'muat' });
+}
+function unduh() {
+  if (!data) return alert('Belum ada data di HP ini.');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...data, tunda }, null, 2)], { type: 'application/json' }));
+  a.download = 'cadangan-dompet-' + hariIni() + '.json';
+  a.click();
 }
 
 function tampil() {
@@ -194,19 +225,27 @@ function gambar() {
 async function simpan() {
   const nominal = angka($('nominal').value);
   if (!nominal || !$('tanggal').value) return alert('Isi nominal dan tanggal dulu.');
-  idBaru ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 8); // id sama saat diulang, jadi tidak dobel
-  const ok = await kirim({ aksi: 'tambah', data: { id: idBaru, tanggal: $('tanggal').value, jenis: $('jenis').value, pos: $('posPilih').value, nominal, catatan: $('catatan').value } });
-  if (ok) { idBaru = null; $('nominal').value = $('catatan').value = ''; $('bulan').value = $('tanggal').value.slice(0, 7); gambar(); buka('beranda'); }
+  if (tunda || !segar) return;
+  tunda = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), tanggal: $('tanggal').value, jenis: $('jenis').value, pos: $('posPilih').value, nominal, catatan: $('catatan').value };
+  if (!tulis('dompet-tunda', tunda)) { tunda = null; rusak = 'Penyimpanan HP penuh atau diblokir'; return kunci(); }
+  // isian disimpan dulu di HP, lalu dikirim persis sama sampai server mengonfirmasi
+  const bulan = tunda.tanggal.slice(0, 7);
+  $('nominal').value = $('catatan').value = '';
+  if (await kirim({ aksi: 'tambah', data: tunda })) { $('bulan').value = bulan; gambar(); buka('beranda'); }
 }
 
 function masuk() {
   const url = $('url').value.trim(), kode = $('kode').value;
   if (!url.startsWith('https://script.google.com/') || !kode) return alert('URL atau kode belum benar.');
   cfg = { url, kode };
+  $('login').hidden = true;
   try { localStorage.setItem('dompet', JSON.stringify(cfg)); } catch {}
-  rusak = false; kirim({ aksi: 'muat' });
+  rusak = false; segar = false; segarkan();
 }
-function keluar() { if (confirm('Putuskan sambungan? Data di Sheets tetap aman.')) { localStorage.removeItem('dompet'); location.reload(); } }
+function keluar() {
+  if (tunda && rusak !== 'Kode salah') return alert('Masih ada transaksi yang belum terkirim. Sambungkan internet dan tekan Coba lagi dulu.');
+  if (confirm('Putuskan sambungan? Data di Sheets tetap aman.')) { tulis('dompet', null); tulis('dompet-data', null); location.reload(); }
+}
 function buka(t) {
   ['beranda', 'catat', 'rincian'].forEach(s => $(s).hidden = s !== t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
@@ -214,12 +253,20 @@ function buka(t) {
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => buka(b.dataset.t));
 $('daftar').onclick = e => { const id = e.target.dataset.id; if (id && confirm('Hapus transaksi ini?')) kirim({ aksi: 'hapus', id }); };
-addEventListener('online', () => { kunci(); kirim({ aksi: 'muat' }); });
-addEventListener('offline', kunci);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) kirim({ aksi: 'muat' }); });
+addEventListener('online', segarkan);
+addEventListener('offline', () => { segar = false; kunci(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) segarkan(); });
+addEventListener('error', e => { rusak = 'Kesalahan aplikasi: ' + e.message; kunci(); });
+addEventListener('unhandledrejection', e => { rusak = 'Kesalahan aplikasi: ' + ((e.reason && e.reason.message) || e.reason); kunci(); });
+let detak = 0;
+setInterval(() => { detak++; if (!document.hidden && !sibuk && cfg && (rusak || !segar || tunda || detak % 4 === 0)) segarkan(); }, 15000);
 $('tanggal').value = hariIni();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (cfg) kirim({ aksi: 'muat' }); else $('login').hidden = false;
+if ('serviceWorker' in navigator) {
+  const sudahAda = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (sudahAda && !tunda) location.reload(); });
+}
+if (cfg) { data = baca('dompet-data'); if (data) tampil(); segarkan(); } else $('login').hidden = false;
 kunci();
 </script>
 </body>
