@@ -74,6 +74,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 nav button{font-size:12px}
 .nabung{background:var(--muda);color:var(--hijau);margin:10px 0 0;padding:9px}
 #totalSimpanan{margin-top:14px}
+nav button{flex:1;padding:8px 2px}nav button[data-t=catat]{flex:1.2;padding:10px 4px}
 </style>
 </head>
 <body>
@@ -129,7 +130,15 @@ nav button{font-size:12px}
     <div id="utang"></div>
   </section>
 
+  <section id="anggaran" hidden>
+    <h2>Anggaran per bulan</h2>
+    <div id="isiAnggaran"></div>
+  </section>
+
   <section id="rincian" hidden>
+    <h2>Laporan bulanan</h2>
+    <select id="bulanLaporan" onchange="gambarLaporan()"></select>
+    <div id="laporan"></div>
     <h2>Rincian</h2>
     <select id="mode" onchange="gambar()">
       <option value="hari">Harian</option><option value="minggu">Mingguan</option><option value="bulan">Bulanan</option>
@@ -145,9 +154,10 @@ nav button{font-size:12px}
 
 <nav id="nav" hidden>
   <button data-t="beranda" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Beranda</button>
+  <button data-t="rincian"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Rincian</button>
   <button data-t="catat">＋ Catat</button>
   <button data-t="tabungan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h.01"/></svg>Tabungan</button>
-  <button data-t="rincian"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Rincian</button>
+  <button data-t="anggaran"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M8 15v4"/></svg>Anggaran</button>
 </nav>
 
 <script>
@@ -326,6 +336,8 @@ function gambar() {
     + (rincianKategori ? '<h2>Pengeluaran per kategori</h2>' + rincianKategori : '');
 
   gambarTabungan();
+  gambarAnggaran();
+  gambarLaporan();
 
   gambarGrafik();
   const mode = $('mode').value, grup = {};
@@ -407,6 +419,42 @@ function catatUntuk(jenis, pos, nominal) {
   $('tanggal').value = hariIni(); $('nominal').value = nominal ? nominal.toLocaleString('id-ID') : ''; buka('catat');
 }
 
+const draf = {}; // angka yang sedang diketik, supaya tidak hilang saat sinkron
+const kunciBaris = a => [a.pos, a.tipe, a.mulai, a.sampai].join('|');
+function gambarAnggaran() {
+  if ($('isiAnggaran').contains(document.activeElement)) return;
+  const bisa = data.versi >= 2, bln = bulanIni();
+  const rencana = jumlah(data.anggaran.filter(a => a.mulai <= bln && bln <= a.sampai));
+  const kartu = data.anggaran.map((a, i) => {
+    const k = kunciBaris(a), nilai = k in draf ? draf[k] : a.nominal.toLocaleString('id-ID');
+    const periode = namaBulan(a.mulai) + ' – ' + namaBulan(a.sampai);
+    const jenis = { utang: 'Cicilan', keluar: 'Batas belanja', tabung: 'Target nabung' }[a.tipe] || a.tipe;
+    return `<div class="card"><div class="row"><b>${ikon(a.pos)} ${esc(a.pos)}</b>${a.tipe === 'utang' || !bisa ? `<b>${rp(a.nominal)}</b>` : ''}</div>
+      <div class="mut">${esc(jenis)} · ${periode}</div>
+      ${a.tipe === 'utang' || !bisa ? '' : `<input inputmode="numeric" aria-label="Nominal ${esc(a.pos)}" data-isi="${i}" value="${esc(nilai)}"><button type="button" class="nabung" data-ubah="${i}">Simpan</button>`}</div>`;
+  }).join('');
+  $('isiAnggaran').innerHTML = `<div class="card utama"><div class="mut">Total rencana ${namaBulan(bln)}</div><div class="big">${rp(rencana)}</div></div>`
+    + (bisa ? '' : '<div class="card mut">Untuk mengubah angka dari sini, script Google perlu diperbarui dulu.</div>') + kartu;
+}
+function gambarLaporan() {
+  const T = data.transaksi;
+  const bulan = [...new Set([hariIni().slice(0, 7), ...T.map(t => t.tanggal.slice(0, 7))])].sort().reverse();
+  const pilih = bulan.includes($('bulanLaporan').value) ? $('bulanLaporan').value : bulan.includes(bulanIni()) ? bulanIni() : bulan[0];
+  $('bulanLaporan').innerHTML = bulan.map(b => `<option value="${b}">${namaBulan(b)}</option>`).join('');
+  $('bulanLaporan').value = pilih;
+  const [y, m] = pilih.split('-').map(Number), lalu = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  const isi = (b, j) => T.filter(t => t.jenis === j && t.tanggal.startsWith(b));
+  const belanja = jumlah(isi(pilih, 'keluar')), dulu = jumlah(isi(lalu, 'keluar'));
+  const pos = {};
+  isi(pilih, 'keluar').forEach(t => pos[t.pos] = (pos[t.pos] || 0) + t.nominal);
+  const boros = Object.entries(pos).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([p, n]) => `<div class="row" style="margin-top:8px"><span>${ikon(p)} ${esc(p)}</span><b>${rp(n)}</b></div>`).join('');
+  const banding = !dulu ? '' : `<div class="mut">${belanja === dulu ? 'Sama dengan' : (belanja > dulu ? 'Naik ' : 'Turun ') + rp(Math.abs(belanja - dulu)) + ' dari'} ${namaBulan(lalu)}</div>`;
+  const baris = (n, v, k = '') => `<div class="row" style="margin-top:8px"><span>${n}</span><b class="${k}">${rp(v)}</b></div>`;
+  $('laporan').innerHTML = `<div class="card">${baris('Pemasukan', jumlah(isi(pilih, 'masuk')), 'plus')}${baris('Pengeluaran', belanja, 'min')}${baris('Disimpan', jumlah(isi(pilih, 'tabung')), 'simpan')}${baris('Diambil dari simpanan', jumlah(isi(pilih, 'ambil')))}${banding}</div>`
+    + (boros ? `<div class="card"><b>Paling banyak keluar</b>${boros}</div>` : '');
+}
+
 async function simpan() {
   const nominal = angka($('nominal').value);
   if (!nominal || !$('tanggal').value) return alert('Isi nominal dan tanggal dulu.');
@@ -459,7 +507,7 @@ function keluar() {
   if (confirm('Putuskan sambungan? Data di Sheets tetap aman.')) { tulis('dompet', null); tulis('dompet-data', null); location.reload(); }
 }
 function buka(t) {
-  ['beranda', 'catat', 'tabungan', 'rincian'].forEach(s => $(s).hidden = s !== t);
+  ['beranda', 'catat', 'tabungan', 'anggaran', 'rincian'].forEach(s => $(s).hidden = s !== t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   animasi(t);
   scrollTo(0, 0);
@@ -482,6 +530,19 @@ $('tabungan').onclick = e => {
   if (b.dataset.nabung) catatUntuk('tabung', b.dataset.nabung);
   const a = data.anggaran.find(x => x.tipe === 'utang' && x.pos === b.dataset.bayar);
   if (a) catatUntuk('keluar', a.pos, a.nominal);
+};
+$('isiAnggaran').oninput = e => {
+  const i = e.target.dataset.isi; if (i === undefined) return;
+  e.target.value = e.target.value.trim() ? angka(e.target.value).toLocaleString('id-ID') : '';
+  draf[kunciBaris(data.anggaran[i])] = e.target.value;
+};
+$('isiAnggaran').onclick = async e => {
+  const i = e.target.dataset.ubah; if (i === undefined) return;
+  const a = data.anggaran[i], k = kunciBaris(a), teks = $('isiAnggaran').querySelector(`[data-isi="${i}"]`).value;
+  if (!teks) return alert('Isi nominal dulu (boleh 0).');
+  if (sibuk || rusak || !segar || !navigator.onLine) return;
+  e.target.blur();
+  if (await kirim({ aksi: 'anggaran', data: { pos: a.pos, tipe: a.tipe, mulai: a.mulai, sampai: a.sampai, nominal: angka(teks) } })) { delete draf[k]; gambar(); toast('✓ Anggaran tersimpan'); }
 };
 $('aksi').onclick = e => {
   const b = e.target.closest('[data-aksi]'); if (!b) return;
