@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f6f4a">
+<meta name="theme-color" content="#6b3a22">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Dompet Keluarga</title>
 <link rel="manifest" href="manifest.json">
 <style>
-:root{--hijau:#1f6f4a;--muda:#e6f1eb;--kuning:#c98a00;--merah:#c0392b;--garis:#e7e4da}
+:root{--hijau:#6b3a22;--muda:#f6e7da;--plus:#1e7d46;--kuning:#c98a00;--merah:#c0392b;--garis:#f0e6df}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font:15px/1.45 system-ui,sans-serif;background:#f8f6f0;color:#1c241f;max-width:480px;margin:auto;padding:16px 16px 100px}
+body{font:15px/1.45 system-ui,sans-serif;background:#faf5f2;color:#1c241f;max-width:480px;margin:auto;padding:16px 16px 100px}
 header{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;flex:none}.nama{flex:1}h1{font-size:21px;font-weight:800;letter-spacing:-.4px;line-height:1.15}h1 span{color:var(--hijau)}.nama .mut{font-size:12px}h2{font-size:12px;color:#6f766f;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.6px}
 .card{background:#fff;border:1px solid var(--garis);border-radius:16px;padding:14px;margin-bottom:8px}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.utama{background:var(--hijau);border:0;color:#fff;padding:20px}.utama .mut{color:#d5e8de}.utama.minus{background:var(--merah)}
+.utama{background:var(--hijau);border:0;color:#fff;padding:20px}.utama .mut{color:#f3ddcc}.utama.minus{background:var(--merah)}
 .big{font-size:36px;font-weight:800;margin:4px 0}.mut{color:#6f766f;font-size:13px}
-.bar{height:8px;background:#eeece4;border-radius:9px;margin:8px 0 4px;overflow:hidden}
+.bar{height:8px;background:#f3ebe5;border-radius:9px;margin:8px 0 4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--hijau)}.waspada i{background:var(--kuning)}.lewat i{background:var(--merah)}
 input,select,button{font:inherit;width:100%;padding:13px;border:1px solid var(--garis);border-radius:12px;background:#fff;color:inherit;margin-bottom:8px}
 input:focus,select:focus{outline:2px solid var(--hijau)}
@@ -34,9 +34,9 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid 
 nav button{background:none;color:#8b918b;margin:0;padding:10px}nav button.on{color:var(--hijau)}
 nav button[data-t=catat]{white-space:nowrap;background:var(--hijau);color:#fff;border-radius:30px;flex:1.3}
 #alert{display:none;position:fixed;inset:0;z-index:9;background:var(--merah);color:#fff;padding:32px;flex-direction:column;justify-content:center;text-align:center;font-weight:700;font-size:18px}
-#alert.tunggu{background:#f8f6f0;color:#6f766f;justify-content:flex-start;padding:90px 16px 0;font-size:13px;font-weight:500}
+#alert.tunggu{background:#faf5f2;color:#6f766f;justify-content:flex-start;padding:90px 16px 0;font-size:13px;font-weight:500}
 #alert.tunggu:after{content:"";display:block;width:100%;max-width:448px;height:560px;margin:14px auto 0;border-radius:16px;
-background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%) 0 0/200% 100% fixed,linear-gradient(#e9e6dc 0 0) 0 0/100% 130px no-repeat,linear-gradient(#e9e6dc 0 0) 0 142px/100% 90px no-repeat,linear-gradient(#e9e6dc 0 0) 0 244px/100% 90px no-repeat,linear-gradient(#e9e6dc 0 0) 0 346px/100% 90px no-repeat;animation:kilau 1.2s linear infinite}
+background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%) 0 0/200% 100% fixed,linear-gradient(#efe4dc 0 0) 0 0/100% 130px no-repeat,linear-gradient(#efe4dc 0 0) 0 142px/100% 90px no-repeat,linear-gradient(#efe4dc 0 0) 0 244px/100% 90px no-repeat,linear-gradient(#efe4dc 0 0) 0 346px/100% 90px no-repeat;animation:kilau 1.2s linear infinite}
 @keyframes kilau{to{background-position:-200% 0,0 0,0 142px,0 244px,0 346px}}
 #status.putar{width:20px;height:20px;flex:none;border:2.5px solid var(--muda);border-top-color:var(--hijau);border-radius:50%;animation:putar .7s linear infinite}
 @keyframes putar{to{transform:rotate(360deg)}}
@@ -55,11 +55,32 @@ button:not(:disabled):active{transform:scale(.95)}
 #toast{position:fixed;left:50%;bottom:90px;z-index:8;background:#1c241f;color:#fff;padding:10px 18px;border-radius:30px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,12px);transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.card{border-radius:18px;box-shadow:0 4px 14px rgba(107,58,34,.05)}
+h2{color:#1c241f;font-size:15px;text-transform:none;letter-spacing:0;font-weight:700}
+.utama{background:linear-gradient(135deg,#b57c52 0%,#6b3a22 48%,#2a160d 100%);border-radius:22px;padding:22px}
+.bar i{background:#d98e55}
+.aksi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 0}
+.aksi button{background:#fff;color:#1c241f;border:1px solid var(--garis);margin:0;padding:11px 2px;font-size:12px;box-shadow:0 4px 14px rgba(107,58,34,.05)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
+.grafik{display:flex;align-items:flex-end;gap:10px;height:130px}
+.grafik div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:#8b7f77}
+.grafik i{display:block;width:100%;max-width:22px;background:#f2b98a;border-radius:7px 7px 3px 3px;margin:3px 0 5px}
+.masuk .grafik i{animation:tumbuh .5s ease-out backwards}@keyframes tumbuh{from{height:0}}
+.saring{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.saring button{background:#fff;color:#1c241f;border:1px solid var(--garis);border-radius:30px;margin:0;padding:9px 0;font-size:12px}
+.saring button.on{background:var(--hijau);border-color:var(--hijau);color:#fff}
+.kotak{width:40px;height:40px;flex:none;border-radius:12px;background:var(--muda);display:grid;place-items:center;font-size:20px}
+.isi{flex:1;min-width:0}.plus{color:var(--plus);font-weight:700}.min{color:var(--merah);font-weight:700}.simpan{color:var(--hijau);font-weight:700}
+nav button{font-size:12px}
 </style>
 </head>
 <body>
 <header>
-  <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#1f6f4a"/><path d="M11 22.5 24 11l13 11.5" fill="none" stroke="#f2c14e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="13" y="23" width="22" height="15" rx="4" fill="#fff"/><circle cx="29" cy="30.5" r="2.5" fill="#1f6f4a"/></svg>
+  <svg class="logo" width="48" height="48" viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="latar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a3420"/><stop offset="1" stop-color="#24130a"/></linearGradient><linearGradient id="emas" gradientUnits="userSpaceOnUse" x1="55" y1="58" x2="245" y2="232"><stop offset="0" stop-color="#ffe3ac"/><stop offset="1" stop-color="#c9934a"/></linearGradient></defs><rect width="300" height="300" rx="66" fill="url(#latar)"/><g transform="translate(0 0) scale(1)"><g fill="none" stroke="url(#emas)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M55 136L150 58L245 136"/><path d="M77 119V216Q77 232 93 232H209Q225 232 225 216V119"/>
+<path d="M225 147H95V200Q95 212 107 212H203"/><path d="M225 166H190C171 166 171 194 190 194H225"/>
+<circle cx="150" cy="112" r="19"/></g><circle cx="192" cy="180" r="5.5" fill="url(#emas)"/>
+<g fill="none" stroke="url(#emas)" stroke-width="4" stroke-linecap="round"><path d="M157 105C154 101 143 101 143 107C143 113 157 111 157 118C157 123 146 124 142 119M150 98V126"/></g></g></svg>
   <div class="nama"><h1>Dompet <span>Keluarga</span></h1><div class="mut">Atur hari ini, tenang nanti</div></div>
   <span id="status" role="status"></span>
 </header>
@@ -76,7 +97,9 @@ button:not(:disabled):active{transform:scale(.95)}
   <section id="beranda">
     <h2>Bulan</h2><input type="month" id="bulan" onchange="gambar()">
     <div id="ringkas"></div>
+    <div class="aksi" id="aksi"><button type="button" data-aksi="keluar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>Bayar</button><button type="button" data-aksi="masuk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>Gaji</button><button type="button" data-aksi="tabung"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10M7 12h10M4 4h16v16H4z"/></svg>Nabung</button><button type="button" data-aksi="ambil"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM4 8l3-4h10l3 4M15 13.5h2"/></svg>Ambil</button></div>
     <h2>Catat cepat</h2><div class="chips" id="cepat"></div>
+    <h2>Pengeluaran 7 hari</h2><div class="card"><div class="grafik" id="grafik"></div></div>
     <h2>Anggaran bulan ini</h2><div id="pos"></div>
     <h2>Saldo simpanan</h2><div id="simpanan"></div>
     <div id="utang"></div>
@@ -105,6 +128,7 @@ button:not(:disabled):active{transform:scale(.95)}
     <select id="mode" onchange="gambar()">
       <option value="hari">Harian</option><option value="minggu">Mingguan</option><option value="bulan">Bulanan</option>
     </select>
+    <div class="saring" id="saring"><button type="button" data-f="semua" class="on">Semua</button><button type="button" data-f="masuk">Masuk</button><button type="button" data-f="keluar">Keluar</button><button type="button" data-f="simpanan">Simpanan</button></div>
     <div id="daftar"></div>
     <button onclick="unduh()">Unduh cadangan data</button>
     <button onclick="keluar()">Putuskan sambungan di HP ini</button>
@@ -114,9 +138,9 @@ button:not(:disabled):active{transform:scale(.95)}
 <div id="toast" role="status"></div>
 
 <nav id="nav" hidden>
-  <button data-t="beranda" class="on">Beranda</button>
+  <button data-t="beranda" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Beranda</button>
   <button data-t="catat">＋ Catat</button>
-  <button data-t="rincian">Rincian</button>
+  <button data-t="rincian"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Rincian</button>
 </nav>
 
 <script>
@@ -224,7 +248,7 @@ function konfeti() {
   for (let i = 0; i < 60; i++) {
     const k = document.createElement('i'); k.className = 'konfeti';
     k.style.left = Math.random() * 100 + 'vw';
-    k.style.background = ['#1f6f4a', '#f2c14e', '#e76f51', '#3a86c8'][i % 4];
+    k.style.background = ['#6b3a22', '#f2c14e', '#e76f51', '#3a86c8'][i % 4];
     document.body.append(k);
     k.animate([{ transform: 'none' }, { transform: `translate(${Math.random() * 120 - 60}px,105vh) rotate(${Math.random() * 900}deg)` }],
       { duration: 1400 + Math.random() * 900, easing: 'cubic-bezier(.3,.4,.6,1)', fill: 'forwards' }).onfinish = () => k.remove();
@@ -307,21 +331,35 @@ function gambar() {
     return '<h2>Utang</h2>' + bar(bayar / total, a.pos, bayar, Math.max(total - bayar, 0), 'sisa utang');
   }).join('');
 
+  gambarGrafik();
   const mode = $('mode').value, grup = {};
+  const tgl = s => new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  const kemarin = geserHari(hariIni(), -1);
   const kunciGrup = t => {
-    if (mode === 'bulan') return t.tanggal.slice(0, 7);
-    if (mode === 'hari') return t.tanggal;
-    const d = new Date(t.tanggal + 'T00:00:00Z');
-    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
-    return 'Minggu mulai ' + d.toISOString().slice(0, 10);
+    if (mode === 'bulan') return new Date(t.tanggal.slice(0, 7) + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    if (mode === 'hari') return t.tanggal === hariIni() ? 'Hari ini' : t.tanggal === kemarin ? 'Kemarin' : tgl(t.tanggal);
+    return 'Minggu mulai ' + tgl(geserHari(t.tanggal, -((new Date(t.tanggal + 'T00:00:00Z').getUTCDay() + 6) % 7)));
   };
-  [...T].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).forEach(t => (grup[kunciGrup(t)] ||= []).push(t));
-  $('daftar').innerHTML = Object.entries(grup).map(([k, l]) => `<div class="card"><div class="row"><b>${esc(k)}</b><span class="mut">belanja ${rp(jumlah(l.filter(t => t.jenis === 'keluar')))}</span></div>` +
-    l.map(t => `<div class="row geser" data-geser="${esc(t.id)}" style="margin-top:10px"><div>${ikon(t.pos)} ${esc(t.pos)}<div class="mut">${esc(t.tanggal)} · ${esc(t.jenis)} ${esc(t.catatan)}</div></div>
-    <div style="text-align:right">${rp(t.nominal)}<br><button class="x" data-id="${esc(t.id)}">hapus</button></div></div>`).join('') + '</div>').join('')
+  const cocok = { semua: () => true, masuk: t => t.jenis === 'masuk', keluar: t => t.jenis === 'keluar', simpanan: t => t.jenis === 'tabung' || t.jenis === 'ambil' }[saring];
+  const gaya = { masuk: ['plus', '+'], ambil: ['plus', '+'], keluar: ['min', '-'], tabung: ['simpan', ''] };
+  const label = { masuk: 'Pemasukan', keluar: 'Pengeluaran', tabung: 'Disimpan', ambil: 'Diambil' };
+  T.filter(cocok).sort((a, b) => b.tanggal.localeCompare(a.tanggal)).forEach(t => (grup[kunciGrup(t)] ||= []).push(t));
+  $('daftar').innerHTML = Object.entries(grup).map(([k, l]) => `<div class="row" style="margin:14px 0 8px"><b>${esc(k)}</b><span class="mut">belanja ${rp(jumlah(l.filter(t => t.jenis === 'keluar')))}</span></div><div class="card">` +
+    l.map((t, i) => { const [kelas, tanda] = gaya[t.jenis] || ['', '']; return `<div class="row geser" data-geser="${esc(t.id)}" style="margin-top:${i ? 12 : 0}px"><span class="kotak">${ikon(t.pos)}</span><div class="isi"><b>${esc(t.pos)}</b><div class="mut">${label[t.jenis] || esc(t.jenis)}${mode === 'hari' ? '' : ' · ' + tgl(t.tanggal)} ${esc(t.catatan)}</div></div>
+    <div style="text-align:right"><span class="${kelas}">${tanda}${rp(t.nominal)}</span><br><button class="x" data-id="${esc(t.id)}">hapus</button></div></div>`; }).join('') + '</div>').join('')
     || '<div class="card mut">Belum ada transaksi.</div>';
   gambarCepat();
   kunci();
+}
+
+let saring = 'semua';
+function geserHari(s, n) { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function gambarGrafik() {
+  const hari = [6, 5, 4, 3, 2, 1, 0].map(n => geserHari(hariIni(), -n));
+  const nilai = hari.map(h => jumlah(data.transaksi.filter(t => t.jenis === 'keluar' && t.tanggal === h)));
+  const maks = Math.max(...nilai, 1);
+  const ringkas = n => !n ? '' : n >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + 'jt' : Math.round(n / 1000) + 'rb';
+  $('grafik').innerHTML = hari.map((h, i) => `<div>${ringkas(nilai[i])}<i style="height:${Math.max(nilai[i] / maks * 75, 3)}%"></i>${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][new Date(h + 'T00:00:00Z').getUTCDay()]}</div>`).join('');
 }
 
 async function simpan() {
@@ -394,6 +432,16 @@ $('tanggal').value = hariIni();
 $('uang').innerHTML = [5000, 10000, 20000, 50000, 100000].map(n => `<button type="button" class="chip" data-uang="${n}">${n / 1000}rb</button>`).join('');
 $('uang').onclick = e => { const b = e.target.closest('[data-uang]'); if (b) $('nominal').value = Number(b.dataset.uang).toLocaleString('id-ID'); };
 $('pilihan').onclick = e => { const b = e.target.closest('[data-pos]'); if (b) { $('posPilih').value = b.dataset.pos; gambarPilihan(); } };
+$('aksi').onclick = e => {
+  const b = e.target.closest('[data-aksi]'); if (!b) return;
+  $('jenis').value = b.dataset.aksi; isiPos(); $('tanggal').value = hariIni(); buka('catat'); $('nominal').focus();
+};
+$('saring').onclick = e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  saring = b.dataset.f;
+  document.querySelectorAll('#saring button').forEach(x => x.classList.toggle('on', x === b));
+  gambar();
+};
 $('cepat').onclick = e => {
   const b = e.target.closest('[data-cepat]'); if (!b) return;
   $('jenis').value = 'keluar'; isiPos(); $('posPilih').value = b.dataset.cepat; gambarPilihan();
