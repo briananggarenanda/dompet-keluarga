@@ -77,6 +77,7 @@ nav button{font-size:12px}
 nav button{flex:1;padding:8px 2px}nav button[data-t=catat]{flex:1.2;padding:10px 4px}
 #gantiDompet{width:auto;flex:none;margin:0 0 0 auto;padding:8px 12px;border-radius:30px;background:var(--muda);color:var(--hijau);font-size:12px;white-space:nowrap}
 #pemilih{padding:0 16px}.pilih{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:#1c241f;margin:0 0 10px}.pilih.on{border-color:var(--hijau);border-width:2px}
+#tabungan.lihat .nabung{display:none}
 </style>
 </head>
 <body>
@@ -107,7 +108,7 @@ nav button{flex:1;padding:8px 2px}nav button[data-t=catat]{flex:1.2;padding:10px
     <div id="ringkas"></div>
     <div id="saldoDompet"></div>
     <div class="aksi" id="aksi"><button type="button" data-aksi="keluar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>Bayar</button><button type="button" data-aksi="masuk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>Gaji</button><button type="button" data-aksi="kirim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>Jatah</button><button type="button" data-aksi="tabung"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10M7 12h10M4 4h16v16H4z"/></svg>Nabung</button><button type="button" data-aksi="ambil"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM4 8l3-4h10l3 4M15 13.5h2"/></svg>Ambil</button></div>
-    <h2>Catat cepat</h2><div class="chips" id="cepat"></div>
+    <div id="bagianCepat"><h2>Catat cepat</h2><div class="chips" id="cepat"></div></div>
     <h2>Pengeluaran 7 hari</h2><div class="card"><div class="grafik" id="grafik"></div></div>
     <div id="bagianPos"><h2>Anggaran bulan ini</h2><div id="pos"></div></div>
   </section>
@@ -184,6 +185,9 @@ let dompet = DOMPET[baca('dompet-pilihan')] ? baca('dompet-pilihan') : 'keluarga
 const bisaDompet = () => !!data && data.versi >= 3;
 const milik = t => t.dompet || 'keluarga';
 const namaDompet = d => DOMPET[d] ? DOMPET[d][1] : d;
+// Dompet Keluarga hanya rangkuman; mencatat dilakukan dari dompet orang
+const ORANG = ['suami', 'istri', 'anak'];
+const rangkuman = () => bisaDompet() && dompet === 'keluarga';
 // transaksi yang terlihat di dompet aktif; Keluarga merangkum semuanya
 const terlihat = () => !bisaDompet() || dompet === 'keluarga' ? data.transaksi : data.transaksi.filter(t => milik(t) === dompet || t.ke === dompet);
 const saldoDompet = d => data.transaksi.reduce((s, t) => {
@@ -310,7 +314,7 @@ function tampil() {
 
 function isiTujuan() {
   const dari = $('sumber').value, lama = $('tujuan').value;
-  const list = Object.keys(DOMPET).filter(d => d !== dari);
+  const list = ORANG.filter(d => d !== dari);
   $('tujuan').innerHTML = list.map(d => `<option value="${d}">${DOMPET[d].join(' ')}</option>`).join('');
   $('tujuan').value = list.includes(lama) ? lama : list.includes('istri') ? 'istri' : list[0];
 }
@@ -365,8 +369,8 @@ function gambar() {
     $('ringkas').innerHTML = `<div class="card utama"><div class="mut">Saldo Dompet ${namaDompet(dompet)}</div><div class="big" id="sisa">${rp(s)}</div>
     <div class="mut">Bulan ini masuk ${rp(terima)} · keluar ${rp(pakai)}</div></div>`;
   }
-  $('saldoDompet').innerHTML = !bisaDompet() || pribadi ? '' : '<h2>Saldo per dompet</h2><div class="card">' + Object.keys(DOMPET)
-    .map((d, i) => `<div class="row" style="margin-top:${i ? 10 : 0}px"><span>${DOMPET[d].join(' ')}</span><b>${rp(saldoDompet(d))}</b></div>`).join('') + '</div>';
+  $('saldoDompet').innerHTML = !bisaDompet() || pribadi ? '' : '<h2>Saldo per dompet</h2><div class="card">' + [...ORANG, ...(saldoDompet('keluarga') ? ['keluarga'] : [])]
+    .map((d, i) => `<div class="row" style="margin-top:${i ? 10 : 0}px"><span>${d === 'keluarga' ? '📁 Catatan lama' : DOMPET[d].join(' ')}</span><b>${rp(saldoDompet(d))}</b></div>`).join('') + '</div>';
 
   const aktif = data.anggaran.filter(a => a.mulai <= bln && bln <= a.sampai);
   const sendiri = aktif.filter(a => a.tipe !== 'tabung' && a.pos !== UMUM).map(a => a.pos);
@@ -403,8 +407,9 @@ function gambar() {
   $('daftar').innerHTML = Object.entries(grup).map(([k, l]) => `<div class="row" style="margin:14px 0 8px"><b>${esc(k)}</b><span class="mut">belanja ${rp(jumlah(l.filter(t => t.jenis === 'keluar')))}</span></div><div class="card">` +
     l.map((t, i) => { const [kelas, tanda] = masukKe(t) ? gaya.masuk : dariSini(t) ? gaya.keluar : gaya[t.jenis] || ['', ''];
       const judul = t.jenis === 'kirim' ? 'Jatah ' + namaDompet(milik(t)) + ' → ' + namaDompet(t.ke) : t.pos;
-      const pemilik = bisaDompet() && !pribadi && t.jenis !== 'kirim' ? ' · ' + namaDompet(milik(t)) : ''; return `<div class="row geser" data-geser="${esc(t.id)}" style="margin-top:${i ? 12 : 0}px"><span class="kotak">${ikon(t.pos)}</span><div class="isi"><b>${esc(judul)}</b><div class="mut">${t.jenis === 'kirim' ? 'Pindah uang' : label[t.jenis] || esc(t.jenis)}${esc(pemilik)}${mode === 'hari' ? '' : ' · ' + tgl(t.tanggal)} ${esc(t.catatan)}</div></div>
-    <div style="text-align:right"><span class="${kelas}">${tanda}${rp(t.nominal)}</span><br><button class="x" data-id="${esc(t.id)}">hapus</button></div></div>`; }).join('') + '</div>').join('')
+      const pemilik = bisaDompet() && !pribadi && t.jenis !== 'kirim' ? ' · ' + namaDompet(milik(t)) : ''; const bisaHapus = !rangkuman() || milik(t) === 'keluarga';
+      return `<div class="row ${bisaHapus ? 'geser' : ''}" ${bisaHapus ? `data-geser="${esc(t.id)}"` : ''} style="margin-top:${i ? 12 : 0}px"><span class="kotak">${ikon(t.pos)}</span><div class="isi"><b>${esc(judul)}</b><div class="mut">${t.jenis === 'kirim' ? 'Pindah uang' : label[t.jenis] || esc(t.jenis)}${esc(pemilik)}${mode === 'hari' ? '' : ' · ' + tgl(t.tanggal)} ${esc(t.catatan)}</div></div>
+    <div style="text-align:right"><span class="${kelas}">${tanda}${rp(t.nominal)}</span>${bisaHapus ? `<br><button class="x" data-id="${esc(t.id)}">hapus</button>` : ''}</div></div>`; }).join('') + '</div>').join('')
     || '<div class="card mut">Belum ada transaksi.</div>';
   gambarCepat();
   kunci();
@@ -509,11 +514,13 @@ function aturDompet() {
   const ada = bisaDompet(), pribadi = ada && dompet !== 'keluarga';
   $('gantiDompet').hidden = !ada; $('gantiDompet').textContent = DOMPET[dompet].join(' ');
   $('pilihSumber').hidden = !ada;
-  if (!$('sumber').options.length) { $('sumber').innerHTML = Object.keys(DOMPET).map(d => `<option value="${d}">${DOMPET[d].join(' ')}</option>`).join(''); $('sumber').value = dompet; }
+  if (!$('sumber').options.length) { $('sumber').innerHTML = ORANG.map(d => `<option value="${d}">${DOMPET[d].join(' ')}</option>`).join(''); $('sumber').value = ORANG.includes(dompet) ? dompet : 'suami'; }
   $('jenis').querySelector('[value=kirim]').hidden = !ada;
   document.querySelector('[data-aksi=kirim]').hidden = !ada;
   $('bagianPos').hidden = pribadi;
-  document.querySelectorAll('nav [data-t=tabungan], nav [data-t=anggaran]').forEach(b => b.hidden = pribadi);
+  document.querySelector('nav [data-t=anggaran]').hidden = pribadi;
+  $('aksi').hidden = $('bagianCepat').hidden = document.querySelector('nav [data-t=catat]').hidden = rangkuman();
+  $('tabungan').classList.toggle('lihat', rangkuman());
 }
 function pilihDompet() {
   if (!bisaDompet()) return;
@@ -615,7 +622,7 @@ $('daftarDompet').onclick = e => {
   const b = e.target.closest('[data-dompet]'); if (!b) return;
   dompet = b.dataset.dompet; sudahPilih = true; tulis('dompet-pilihan', dompet);
   $('pemilih').hidden = true; $('app').hidden = false; $('nav').hidden = false;
-  $('sumber').value = dompet; isiPos(); gambar(); buka('beranda');
+  $('sumber').value = ORANG.includes(dompet) ? dompet : 'suami'; isiPos(); gambar(); buka('beranda');
 };
 $('aksi').onclick = e => {
   const b = e.target.closest('[data-aksi]'); if (!b) return;
