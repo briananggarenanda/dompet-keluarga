@@ -78,6 +78,7 @@ nav button{flex:1;padding:8px 2px}nav button[data-t=catat]{flex:1.2;padding:10px
 #gantiDompet{width:auto;flex:none;margin:0 0 0 auto;padding:8px 12px;border-radius:30px;background:var(--muda);color:var(--hijau);font-size:12px;white-space:nowrap}
 #pemilih{padding:0 16px}.pilih{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:#1c241f;margin:0 0 10px}.pilih.on{border-color:var(--hijau);border-width:2px}
 #tabungan.lihat .nabung{display:none}
+.asal{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:20px;background:var(--muda);color:var(--hijau);font-size:11px;font-weight:600}
 </style>
 </head>
 <body>
@@ -188,6 +189,10 @@ const namaDompet = d => DOMPET[d] ? DOMPET[d][1] : d;
 // Dompet Keluarga hanya rangkuman; mencatat dilakukan dari dompet orang
 const ORANG = ['suami', 'istri', 'anak'];
 const rangkuman = () => bisaDompet() && dompet === 'keluarga';
+const tanda = d => d === 'keluarga' ? '📁 Catatan lama' : DOMPET[d] ? DOMPET[d][0] + ' Dompet ' + DOMPET[d][1] : d;
+// keterangan asal/tujuan uang untuk tiap transaksi
+const asal = t => t.jenis === 'kirim' ? `Dari ${tanda(milik(t))} ke ${tanda(t.ke)}`
+  : ({ masuk: 'Masuk ke ', keluar: 'Dibayar dari ', tabung: 'Disimpan dari ', ambil: 'Diambil ke ' }[t.jenis] || '') + tanda(milik(t));
 // transaksi yang terlihat di dompet aktif; Keluarga merangkum semuanya
 const terlihat = () => !bisaDompet() || dompet === 'keluarga' ? data.transaksi : data.transaksi.filter(t => milik(t) === dompet || t.ke === dompet);
 const saldoDompet = d => data.transaksi.reduce((s, t) => {
@@ -406,9 +411,8 @@ function gambar() {
   T.filter(cocok).sort((a, b) => b.tanggal.localeCompare(a.tanggal)).forEach(t => (grup[kunciGrup(t)] ||= []).push(t));
   $('daftar').innerHTML = Object.entries(grup).map(([k, l]) => `<div class="row" style="margin:14px 0 8px"><b>${esc(k)}</b><span class="mut">belanja ${rp(jumlah(l.filter(t => t.jenis === 'keluar')))}</span></div><div class="card">` +
     l.map((t, i) => { const [kelas, tanda] = masukKe(t) ? gaya.masuk : dariSini(t) ? gaya.keluar : gaya[t.jenis] || ['', ''];
-      const judul = t.jenis === 'kirim' ? 'Jatah ' + namaDompet(milik(t)) + ' → ' + namaDompet(t.ke) : t.pos;
-      const pemilik = bisaDompet() && !pribadi && t.jenis !== 'kirim' ? ' · ' + namaDompet(milik(t)) : ''; const bisaHapus = !rangkuman() || milik(t) === 'keluarga';
-      return `<div class="row ${bisaHapus ? 'geser' : ''}" ${bisaHapus ? `data-geser="${esc(t.id)}"` : ''} style="margin-top:${i ? 12 : 0}px"><span class="kotak">${ikon(t.pos)}</span><div class="isi"><b>${esc(judul)}</b><div class="mut">${t.jenis === 'kirim' ? 'Pindah uang' : label[t.jenis] || esc(t.jenis)}${esc(pemilik)}${mode === 'hari' ? '' : ' · ' + tgl(t.tanggal)} ${esc(t.catatan)}</div></div>
+      const judul = t.jenis === 'kirim' ? 'Jatah ' + namaDompet(milik(t)) + ' → ' + namaDompet(t.ke) : t.pos; const bisaHapus = !rangkuman() || milik(t) === 'keluarga';
+      return `<div class="row ${bisaHapus ? 'geser' : ''}" ${bisaHapus ? `data-geser="${esc(t.id)}"` : ''} style="margin-top:${i ? 12 : 0}px"><span class="kotak">${ikon(t.pos)}</span><div class="isi"><b>${esc(judul)}</b><div class="mut">${t.jenis === 'kirim' ? 'Pindah uang' : label[t.jenis] || esc(t.jenis)}${mode === 'hari' ? '' : ' · ' + tgl(t.tanggal)} ${esc(t.catatan)}</div>${bisaDompet() ? `<span class="asal">${esc(asal(t))}</span>` : ''}</div>
     <div style="text-align:right"><span class="${kelas}">${tanda}${rp(t.nominal)}</span>${bisaHapus ? `<br><button class="x" data-id="${esc(t.id)}">hapus</button>` : ''}</div></div>`; }).join('') + '</div>').join('')
     || '<div class="card mut">Belum ada transaksi.</div>';
   gambarCepat();
@@ -449,7 +453,11 @@ function gambarTabungan() {
       <div class="mut">${Math.max(Math.floor(saldo / target * 100), 0)}% dari ${rp(target)} sampai ${namaBulan(akhir)}</div>
       ${perBulan ? `<div class="mut">${namaBulan(bln)}: ${rp(masuk)} dari ${rp(perBulan)}${masuk >= perBulan ? ' ✓' : ''}</div>` : ''}`
       : '<div class="mut">Target belum diisi (kolom nominal di sheet Anggaran).</div>';
-    return `<div class="card"><div class="row"><b>${ikon(p)} ${esc(p)}</b><b>${rp(saldo)}</b></div>${isi}
+    const dari = !bisaDompet() ? '' : [...ORANG, 'keluarga'].map(d => {
+      const v = jumlah(T.filter(t => t.pos === p && milik(t) === d && t.jenis === 'tabung')) - jumlah(T.filter(t => t.pos === p && milik(t) === d && t.jenis === 'ambil'));
+      return v ? `<div class="row mut"><span>${tanda(d)}</span><span>${rp(v)}</span></div>` : '';
+    }).join('');
+    return `<div class="card"><div class="row"><b>${ikon(p)} ${esc(p)}</b><b>${rp(saldo)}</b></div>${isi}${dari}
       <button type="button" class="nabung" data-nabung="${esc(p)}">+ Nabung</button></div>`;
   }).join('');
   $('totalSimpanan').innerHTML = `<div class="card utama"><div class="mut">Total simpanan</div><div class="big">${rp(semua)}</div></div>`;
@@ -465,6 +473,7 @@ function gambarTabungan() {
       <div class="bar"><i style="width:${Math.min(bayar / semuaUtang, 1) * 100}%"></i></div>
       <div class="mut">Sudah dibayar ${rp(bayar)} dari ${rp(semuaUtang)} · sisa ${Math.ceil(sisa / a.nominal)} bulan</div>
       <div class="mut">${status}</div>
+      ${bisaDompet() ? [...ORANG, 'keluarga'].map(d => { const v = jumlah(T.filter(t => t.pos === a.pos && t.jenis === 'keluar' && milik(t) === d)); return v ? `<div class="row mut"><span>Dibayar ${tanda(d)}</span><span>${rp(v)}</span></div>` : ''; }).join('') : ''}
       ${sisa && !lunasBulanIni ? `<button type="button" class="nabung" data-bayar="${esc(a.pos)}">Catat bayar ${rp(Math.min(a.nominal, sisa))}</button>` : ''}</div>`;
   }).join('');
 }
@@ -507,6 +516,11 @@ function gambarLaporan() {
   const banding = !dulu ? '' : `<div class="mut">${belanja === dulu ? 'Sama dengan' : (belanja > dulu ? 'Naik ' : 'Turun ') + rp(Math.abs(belanja - dulu)) + ' dari'} ${namaBulan(lalu)}</div>`;
   const baris = (n, v, k = '') => `<div class="row" style="margin-top:8px"><span>${n}</span><b class="${k}">${rp(v)}</b></div>`;
   $('laporan').innerHTML = `<div class="card">${baris('Pemasukan', jumlah(isi(pilih, 'masuk')), 'plus')}${baris('Pengeluaran', belanja, 'min')}${baris('Disimpan', jumlah(isi(pilih, 'tabung')), 'simpan')}${baris('Diambil dari simpanan', jumlah(isi(pilih, 'ambil')))}${bisaDompet() && dompet !== 'keluarga' ? baris('Jatah diterima', jumlah(isi(pilih, 'kirim').filter(t => t.ke === dompet))) + baris('Jatah dikirim', jumlah(isi(pilih, 'kirim').filter(t => milik(t) === dompet))) : ''}${banding}</div>`
+    + (rangkuman() ? [...ORANG, 'keluarga'].map(d => {
+      const n = j => jumlah(isi(pilih, j).filter(t => milik(t) === d));
+      const [m, k, s, a] = ['masuk', 'keluar', 'tabung', 'ambil'].map(n);
+      return m || k || s || a ? `<div class="card"><b>${tanda(d)}</b>${baris('Pemasukan', m, 'plus')}${baris('Pengeluaran', k, 'min')}${baris('Disimpan', s, 'simpan')}${a ? baris('Diambil dari simpanan', a) : ''}</div>` : '';
+    }).join('') : '')
     + (boros ? `<div class="card"><b>Paling banyak keluar</b>${boros}</div>` : '');
 }
 
