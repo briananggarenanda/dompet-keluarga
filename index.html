@@ -59,7 +59,7 @@ button:not(:disabled):active{transform:scale(.95)}
 h2{color:#1c241f;font-size:15px;text-transform:none;letter-spacing:0;font-weight:700}
 .utama{background:linear-gradient(135deg,#b57c52 0%,#6b3a22 48%,#2a160d 100%);border-radius:22px;padding:22px}
 .bar i{background:#d98e55}
-.aksi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 0}
+.aksi{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:8px;margin:12px 0 0}
 .aksi button{background:#fff;color:#1c241f;border:1px solid var(--garis);margin:0;padding:11px 2px;font-size:12px;box-shadow:0 4px 14px rgba(107,58,34,.05)}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
 .grafik{display:flex;align-items:flex-end;gap:10px;height:130px}
@@ -75,6 +75,8 @@ nav button{font-size:12px}
 .nabung{background:var(--muda);color:var(--hijau);margin:10px 0 0;padding:9px}
 #totalSimpanan{margin-top:14px}
 nav button{flex:1;padding:8px 2px}nav button[data-t=catat]{flex:1.2;padding:10px 4px}
+#gantiDompet{width:auto;flex:none;margin:0 0 0 auto;padding:8px 12px;border-radius:30px;background:var(--muda);color:var(--hijau);font-size:12px;white-space:nowrap}
+#pemilih{padding:0 16px}.pilih{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:#1c241f;margin:0 0 10px}.pilih.on{border-color:var(--hijau);border-width:2px}
 </style>
 </head>
 <body>
@@ -86,6 +88,7 @@ nav button{flex:1;padding:8px 2px}nav button[data-t=catat]{flex:1.2;padding:10px
 <g fill="none" stroke="url(#emas)" stroke-width="4" stroke-linecap="round"><path d="M157 105C154 101 143 101 143 107C143 113 157 111 157 118C157 123 146 124 142 119M150 98V126"/></g></g></svg>
   <div class="nama"><h1>Dompet <span>Keluarga</span></h1><div class="mut">Atur hari ini, tenang nanti</div></div>
   <span id="status" role="status"></span>
+  <button type="button" id="gantiDompet" onclick="pilihDompet()" hidden></button>
 </header>
 <div id="alert"><div id="alertText"></div><button id="ulang" onclick="segarkan()">Coba lagi</button><button id="unduh" onclick="unduh()">Unduh cadangan</button><button id="ganti" onclick="keluar()">Ganti URL / kode</button></div>
 
@@ -96,27 +99,33 @@ nav button{flex:1;padding:8px 2px}nav button[data-t=catat]{flex:1.2;padding:10px
   <button onclick="masuk()">Sambungkan</button>
 </section>
 
+<section id="pemilih" hidden><h2>Mau buka dompet siapa?</h2><div id="daftarDompet"></div></section>
+
 <main id="app" hidden>
   <section id="beranda">
     <h2>Bulan</h2><input type="month" id="bulan" onchange="gambar()">
     <div id="ringkas"></div>
-    <div class="aksi" id="aksi"><button type="button" data-aksi="keluar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>Bayar</button><button type="button" data-aksi="masuk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>Gaji</button><button type="button" data-aksi="tabung"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10M7 12h10M4 4h16v16H4z"/></svg>Nabung</button><button type="button" data-aksi="ambil"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM4 8l3-4h10l3 4M15 13.5h2"/></svg>Ambil</button></div>
+    <div id="saldoDompet"></div>
+    <div class="aksi" id="aksi"><button type="button" data-aksi="keluar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>Bayar</button><button type="button" data-aksi="masuk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>Gaji</button><button type="button" data-aksi="kirim"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>Jatah</button><button type="button" data-aksi="tabung"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10M7 12h10M4 4h16v16H4z"/></svg>Nabung</button><button type="button" data-aksi="ambil"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM4 8l3-4h10l3 4M15 13.5h2"/></svg>Ambil</button></div>
     <h2>Catat cepat</h2><div class="chips" id="cepat"></div>
     <h2>Pengeluaran 7 hari</h2><div class="card"><div class="grafik" id="grafik"></div></div>
-    <h2>Anggaran bulan ini</h2><div id="pos"></div>
+    <div id="bagianPos"><h2>Anggaran bulan ini</h2><div id="pos"></div></div>
   </section>
 
   <section id="catat" hidden>
     <h2>Catat transaksi</h2>
+    <div id="pilihSumber"><div class="mut">Dompet</div><select id="sumber" onchange="isiTujuan()"></select></div>
     <select id="jenis" onchange="isiPos()">
       <option value="keluar">Pengeluaran / bayar cicilan</option>
       <option value="masuk">Pemasukan (gaji, THR)</option>
       <option value="tabung">Sisihkan ke simpanan</option>
       <option value="ambil">Ambil dari simpanan</option>
+      <option value="kirim">Kirim jatah / pindah uang</option>
     </select>
     <input id="nominal" inputmode="numeric" placeholder="Rp 0" oninput="this.value=angka(this.value)?angka(this.value).toLocaleString('id-ID'):''">
     <div class="angka" id="uang"></div>
     <div class="chips" id="pilihan"></div>
+    <div id="pilihTujuan" hidden><div class="mut">Kirim ke</div><select id="tujuan"></select></div>
     <select id="posPilih" hidden></select>
     
     <input type="date" id="tanggal">
@@ -170,6 +179,18 @@ const ambilCfg = () => { try { return JSON.parse(localStorage.getItem('dompet'))
 let cfg = ambilCfg();
 const KATEGORI = ['Makan & Dapur', 'Listrik & Air', 'Gas & Galon', 'Kontrakan / Rumah', 'Bensin & Transport', 'Pulsa & Internet', 'Kebutuhan Anak', 'Pendidikan Anak', 'Kesehatan & Obat', 'Perlengkapan Rumah', 'Pakaian', 'Jajan & Makan Luar', 'Rokok', 'Hiburan', 'Sosial & Kondangan', 'Zakat & Sedekah', 'Bantu Orang Tua', 'Servis Kendaraan', 'Pajak & Iuran'];
 const UMUM = 'Kebutuhan Keluarga';
+const DOMPET = { keluarga: ['🏠', 'Keluarga'], suami: ['👨', 'Suami'], istri: ['👩', 'Istri'], anak: ['🧒', 'Anak'] };
+let dompet = DOMPET[baca('dompet-pilihan')] ? baca('dompet-pilihan') : 'keluarga', sudahPilih = false;
+const bisaDompet = () => !!data && data.versi >= 3;
+const milik = t => t.dompet || 'keluarga';
+const namaDompet = d => DOMPET[d] ? DOMPET[d][1] : d;
+// transaksi yang terlihat di dompet aktif; Keluarga merangkum semuanya
+const terlihat = () => !bisaDompet() || dompet === 'keluarga' ? data.transaksi : data.transaksi.filter(t => milik(t) === dompet || t.ke === dompet);
+const saldoDompet = d => data.transaksi.reduce((s, t) => {
+  if (t.jenis === 'kirim') return s + (t.ke === d ? t.nominal : 0) - (milik(t) === d ? t.nominal : 0);
+  if (milik(t) !== d) return s;
+  return s + (t.jenis === 'masuk' || t.jenis === 'ambil' ? t.nominal : -t.nominal);
+}, 0);
 const IKON = { 'Makan & Dapur': '🍚', 'Listrik & Air': '💡', 'Gas & Galon': '🫙', 'Kontrakan / Rumah': '🏠', 'Bensin & Transport': '🛵', 'Pulsa & Internet': '📱', 'Kebutuhan Anak': '🧸', 'Pendidikan Anak': '🎒', 'Kesehatan & Obat': '💊', 'Perlengkapan Rumah': '🧹', 'Pakaian': '👕', 'Jajan & Makan Luar': '🍜', 'Rokok': '🚬', 'Hiburan': '🎮', 'Sosial & Kondangan': '💌', 'Zakat & Sedekah': '🤲', 'Bantu Orang Tua': '👵', 'Servis Kendaraan': '🔧', 'Pajak & Iuran': '🧾', 'Cicilan': '💳', 'Kebutuhan Keluarga': '🛒', 'Gaji': '💼', 'THR': '🎁', 'Bonus': '✨', 'Penghasilan Sampingan': '🪙', 'Dana Darurat': '🛟', 'Tabungan Anak': '🐣', 'Tabungan': '🐷' };
 const ikon = p => IKON[p] || '📌';
 const chip = (p, attr, on) => `<button type="button" class="chip ${on ? 'on' : ''}" ${attr}="${esc(p)}"><b>${ikon(p)}</b>${esc(p)}</button>`;
@@ -205,6 +226,8 @@ async function jalan(isi) {
     if (isi.aksi === 'tambah') {
       // baru dianggap tersimpan kalau id-nya benar-benar ada (atau sudah sengaja dihapus)
       if (!j.transaksi.some(t => t.id === isi.data.id) && !(j.terhapus || []).includes(isi.data.id)) throw new Error('Server tidak mengonfirmasi transaksi');
+      const ada = j.transaksi.find(t => t.id === isi.data.id);
+      if (ada && isi.data.dompet && (ada.dompet !== isi.data.dompet || (ada.ke || '') !== (isi.data.ke || ''))) throw new Error('Server belum menyimpan dompetnya, perbarui script Google');
       tunda = null; tulis('dompet-tunda', null);
     }
     data = j; rusak = false; segar = true; tulis('dompet-data', j); tampil(); return true;
@@ -272,6 +295,7 @@ function konfeti() {
   }
 }
 function tampil() {
+  if (!$('pemilih').hidden) return;
   const pertama = $('app').hidden;
   $('login').hidden = true; $('app').hidden = false; $('nav').hidden = false;
   if (!$('bulan').value) {
@@ -281,11 +305,20 @@ function tampil() {
   }
   isiPos(); gambar();
   if (pertama) animasi('beranda');
+  if (bisaDompet() && !sudahPilih && !$('beranda').hidden) pilihDompet();
 }
 
+function isiTujuan() {
+  const dari = $('sumber').value, lama = $('tujuan').value;
+  const list = Object.keys(DOMPET).filter(d => d !== dari);
+  $('tujuan').innerHTML = list.map(d => `<option value="${d}">${DOMPET[d].join(' ')}</option>`).join('');
+  $('tujuan').value = list.includes(lama) ? lama : list.includes('istri') ? 'istri' : list[0];
+}
 function isiPos() {
   if (!data) return;
   const j = $('jenis').value, lama = $('posPilih').value;
+  $('pilihTujuan').hidden = j !== 'kirim'; $('pilihan').hidden = j === 'kirim';
+  if (j === 'kirim') { $('posPilih').innerHTML = '<option>Jatah</option>'; return isiTujuan(); }
   const tipe = { keluar: ['keluar', 'utang'], tabung: ['tabung'], ambil: ['tabung'] }[j];
   const dariSheet = j === 'masuk' ? [] : data.anggaran.filter(a => tipe.includes(a.tipe)).map(a => a.pos);
   const list = j === 'masuk' ? ['Gaji', 'THR', 'Bonus', 'Penghasilan Sampingan', 'Lainnya']
@@ -313,14 +346,27 @@ const bar = (p, nama, pakai, target, ket, batas) => `<div class="card"><div clas
 
 function gambar() {
   if (!data) return;
-  const bln = $('bulan').value, T = data.transaksi;
-  const B = T.filter(t => t.tanggal.startsWith(bln));
+  const pribadi = bisaDompet() && dompet !== 'keluarga';
+  aturDompet();
+  const bln = $('bulan').value, T = terlihat();
+  const semuaBulan = T.filter(t => t.tanggal.startsWith(bln));
+  const B = semuaBulan.filter(t => t.jenis !== 'kirim');
   const masuk = jumlah(B.filter(t => t.jenis === 'masuk' || t.jenis === 'ambil'));
   const keluar = jumlah(B.filter(t => t.jenis !== 'masuk' && t.jenis !== 'ambil'));
   $('ringkas').innerHTML = `<div class="card utama ${masuk && masuk < keluar ? 'minus' : ''}"><div class="mut">Sisa uang bulan ini</div><div class="big" id="sisa">${rp(masuk - keluar)}</div>
   <div class="mut">Masuk ${rp(masuk)} · Keluar &amp; disisihkan ${rp(keluar)}</div>${masuk ? '' : '<div class="mut">Gaji bulan ini belum dicatat.</div>'}</div>`;
 
-  hitung(masuk - keluar);
+  if (!pribadi) hitung(masuk - keluar);
+  else {
+    const kirim = semuaBulan.filter(t => t.jenis === 'kirim');
+    const terima = masuk + jumlah(kirim.filter(t => t.ke === dompet)), pakai = keluar + jumlah(kirim.filter(t => milik(t) === dompet));
+    const s = saldoDompet(dompet);
+    hitung(s);
+    $('ringkas').innerHTML = `<div class="card utama"><div class="mut">Saldo Dompet ${namaDompet(dompet)}</div><div class="big" id="sisa">${rp(s)}</div>
+    <div class="mut">Bulan ini masuk ${rp(terima)} · keluar ${rp(pakai)}</div></div>`;
+  }
+  $('saldoDompet').innerHTML = !bisaDompet() || pribadi ? '' : '<h2>Saldo per dompet</h2><div class="card">' + Object.keys(DOMPET)
+    .map((d, i) => `<div class="row" style="margin-top:${i ? 10 : 0}px"><span>${DOMPET[d].join(' ')}</span><b>${rp(saldoDompet(d))}</b></div>`).join('') + '</div>';
 
   const aktif = data.anggaran.filter(a => a.mulai <= bln && bln <= a.sampai);
   const sendiri = aktif.filter(a => a.tipe !== 'tabung' && a.pos !== UMUM).map(a => a.pos);
@@ -348,12 +394,16 @@ function gambar() {
     if (mode === 'hari') return t.tanggal === hariIni() ? 'Hari ini' : t.tanggal === kemarin ? 'Kemarin' : tgl(t.tanggal);
     return 'Minggu mulai ' + tgl(geserHari(t.tanggal, -((new Date(t.tanggal + 'T00:00:00Z').getUTCDay() + 6) % 7)));
   };
-  const cocok = { semua: () => true, masuk: t => t.jenis === 'masuk', keluar: t => t.jenis === 'keluar', simpanan: t => t.jenis === 'tabung' || t.jenis === 'ambil' }[saring];
+  const masukKe = t => t.jenis === 'kirim' && pribadi && t.ke === dompet;
+  const dariSini = t => t.jenis === 'kirim' && pribadi && milik(t) === dompet;
+  const cocok = { semua: () => true, masuk: t => t.jenis === 'masuk' || masukKe(t), keluar: t => t.jenis === 'keluar' || dariSini(t), simpanan: t => t.jenis === 'tabung' || t.jenis === 'ambil' }[saring];
   const gaya = { masuk: ['plus', '+'], ambil: ['plus', '+'], keluar: ['min', '-'], tabung: ['simpan', ''] };
   const label = { masuk: 'Pemasukan', keluar: 'Pengeluaran', tabung: 'Disimpan', ambil: 'Diambil' };
   T.filter(cocok).sort((a, b) => b.tanggal.localeCompare(a.tanggal)).forEach(t => (grup[kunciGrup(t)] ||= []).push(t));
   $('daftar').innerHTML = Object.entries(grup).map(([k, l]) => `<div class="row" style="margin:14px 0 8px"><b>${esc(k)}</b><span class="mut">belanja ${rp(jumlah(l.filter(t => t.jenis === 'keluar')))}</span></div><div class="card">` +
-    l.map((t, i) => { const [kelas, tanda] = gaya[t.jenis] || ['', '']; return `<div class="row geser" data-geser="${esc(t.id)}" style="margin-top:${i ? 12 : 0}px"><span class="kotak">${ikon(t.pos)}</span><div class="isi"><b>${esc(t.pos)}</b><div class="mut">${label[t.jenis] || esc(t.jenis)}${mode === 'hari' ? '' : ' · ' + tgl(t.tanggal)} ${esc(t.catatan)}</div></div>
+    l.map((t, i) => { const [kelas, tanda] = masukKe(t) ? gaya.masuk : dariSini(t) ? gaya.keluar : gaya[t.jenis] || ['', ''];
+      const judul = t.jenis === 'kirim' ? 'Jatah ' + namaDompet(milik(t)) + ' → ' + namaDompet(t.ke) : t.pos;
+      const pemilik = bisaDompet() && !pribadi && t.jenis !== 'kirim' ? ' · ' + namaDompet(milik(t)) : ''; return `<div class="row geser" data-geser="${esc(t.id)}" style="margin-top:${i ? 12 : 0}px"><span class="kotak">${ikon(t.pos)}</span><div class="isi"><b>${esc(judul)}</b><div class="mut">${t.jenis === 'kirim' ? 'Pindah uang' : label[t.jenis] || esc(t.jenis)}${esc(pemilik)}${mode === 'hari' ? '' : ' · ' + tgl(t.tanggal)} ${esc(t.catatan)}</div></div>
     <div style="text-align:right"><span class="${kelas}">${tanda}${rp(t.nominal)}</span><br><button class="x" data-id="${esc(t.id)}">hapus</button></div></div>`; }).join('') + '</div>').join('')
     || '<div class="card mut">Belum ada transaksi.</div>';
   gambarCepat();
@@ -364,7 +414,7 @@ let saring = 'semua';
 function geserHari(s, n) { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function gambarGrafik() {
   const hari = [6, 5, 4, 3, 2, 1, 0].map(n => geserHari(hariIni(), -n));
-  const nilai = hari.map(h => jumlah(data.transaksi.filter(t => t.jenis === 'keluar' && t.tanggal === h)));
+  const nilai = hari.map(h => jumlah(terlihat().filter(t => t.jenis === 'keluar' && t.tanggal === h)));
   const maks = Math.max(...nilai, 1);
   const ringkas = n => !n ? '' : n >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + 'jt' : Math.round(n / 1000) + 'rb';
   $('grafik').innerHTML = hari.map((h, i) => `<div>${ringkas(nilai[i])}<i style="height:${Math.max(nilai[i] / maks * 75, 3)}%"></i>${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][new Date(h + 'T00:00:00Z').getUTCDay()]}</div>`).join('');
@@ -415,7 +465,7 @@ function gambarTabungan() {
 }
 // buka form Catat dengan jenis dan pos sudah terpilih
 function catatUntuk(jenis, pos, nominal) {
-  $('jenis').value = jenis; isiPos(); $('posPilih').value = pos; gambarPilihan();
+  $('sumber').value = dompet; $('jenis').value = jenis; isiPos(); $('posPilih').value = pos; gambarPilihan();
   $('tanggal').value = hariIni(); $('nominal').value = nominal ? nominal.toLocaleString('id-ID') : ''; buka('catat');
 }
 
@@ -437,7 +487,7 @@ function gambarAnggaran() {
     + (bisa ? '' : '<div class="card mut">Untuk mengubah angka dari sini, script Google perlu diperbarui dulu.</div>') + kartu;
 }
 function gambarLaporan() {
-  const T = data.transaksi;
+  const T = terlihat();
   const bulan = [...new Set([hariIni().slice(0, 7), ...T.map(t => t.tanggal.slice(0, 7))])].sort().reverse();
   const pilih = bulan.includes($('bulanLaporan').value) ? $('bulanLaporan').value : bulan.includes(bulanIni()) ? bulanIni() : bulan[0];
   $('bulanLaporan').innerHTML = bulan.map(b => `<option value="${b}">${namaBulan(b)}</option>`).join('');
@@ -451,8 +501,24 @@ function gambarLaporan() {
     .map(([p, n]) => `<div class="row" style="margin-top:8px"><span>${ikon(p)} ${esc(p)}</span><b>${rp(n)}</b></div>`).join('');
   const banding = !dulu ? '' : `<div class="mut">${belanja === dulu ? 'Sama dengan' : (belanja > dulu ? 'Naik ' : 'Turun ') + rp(Math.abs(belanja - dulu)) + ' dari'} ${namaBulan(lalu)}</div>`;
   const baris = (n, v, k = '') => `<div class="row" style="margin-top:8px"><span>${n}</span><b class="${k}">${rp(v)}</b></div>`;
-  $('laporan').innerHTML = `<div class="card">${baris('Pemasukan', jumlah(isi(pilih, 'masuk')), 'plus')}${baris('Pengeluaran', belanja, 'min')}${baris('Disimpan', jumlah(isi(pilih, 'tabung')), 'simpan')}${baris('Diambil dari simpanan', jumlah(isi(pilih, 'ambil')))}${banding}</div>`
+  $('laporan').innerHTML = `<div class="card">${baris('Pemasukan', jumlah(isi(pilih, 'masuk')), 'plus')}${baris('Pengeluaran', belanja, 'min')}${baris('Disimpan', jumlah(isi(pilih, 'tabung')), 'simpan')}${baris('Diambil dari simpanan', jumlah(isi(pilih, 'ambil')))}${bisaDompet() && dompet !== 'keluarga' ? baris('Jatah diterima', jumlah(isi(pilih, 'kirim').filter(t => t.ke === dompet))) + baris('Jatah dikirim', jumlah(isi(pilih, 'kirim').filter(t => milik(t) === dompet))) : ''}${banding}</div>`
     + (boros ? `<div class="card"><b>Paling banyak keluar</b>${boros}</div>` : '');
+}
+
+function aturDompet() {
+  const ada = bisaDompet(), pribadi = ada && dompet !== 'keluarga';
+  $('gantiDompet').hidden = !ada; $('gantiDompet').textContent = DOMPET[dompet].join(' ');
+  $('pilihSumber').hidden = !ada;
+  if (!$('sumber').options.length) { $('sumber').innerHTML = Object.keys(DOMPET).map(d => `<option value="${d}">${DOMPET[d].join(' ')}</option>`).join(''); $('sumber').value = dompet; }
+  $('jenis').querySelector('[value=kirim]').hidden = !ada;
+  document.querySelector('[data-aksi=kirim]').hidden = !ada;
+  $('bagianPos').hidden = pribadi;
+  document.querySelectorAll('nav [data-t=tabungan], nav [data-t=anggaran]').forEach(b => b.hidden = pribadi);
+}
+function pilihDompet() {
+  if (!bisaDompet()) return;
+  $('daftarDompet').innerHTML = Object.keys(DOMPET).map(d => `<button type="button" class="card pilih ${d === dompet ? 'on' : ''}" data-dompet="${d}"><span class="kotak">${DOMPET[d][0]}</span><span class="isi"><b>Dompet ${DOMPET[d][1]}</b><br><span class="mut">${d === 'keluarga' ? 'Rangkuman semua dompet' : 'Saldo ' + rp(saldoDompet(d))}</span></span></button>`).join('');
+  $('pemilih').hidden = false; $('app').hidden = true; $('nav').hidden = true; $('gantiDompet').hidden = true;
 }
 
 async function simpan() {
@@ -460,6 +526,7 @@ async function simpan() {
   if (!nominal || !$('tanggal').value) return alert('Isi nominal dan tanggal dulu.');
   if (tunda || !segar) return;
   tunda = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), tanggal: $('tanggal').value, jenis: $('jenis').value, pos: $('posPilih').value, nominal, catatan: $('catatan').value };
+  if (bisaDompet()) Object.assign(tunda, { dompet: $('sumber').value, ke: tunda.jenis === 'kirim' ? $('tujuan').value : '' });
   if (!tulis('dompet-tunda', tunda)) { tunda = null; rusak = 'Penyimpanan HP penuh atau diblokir'; return kunci(); }
   // isian disimpan dulu di HP, lalu dikirim persis sama sampai server mengonfirmasi
   const bulan = tunda.tanggal.slice(0, 7), { jenis, pos } = tunda;
@@ -544,9 +611,15 @@ $('isiAnggaran').onclick = async e => {
   e.target.blur();
   if (await kirim({ aksi: 'anggaran', data: { pos: a.pos, tipe: a.tipe, mulai: a.mulai, sampai: a.sampai, nominal: angka(teks) } })) { delete draf[k]; gambar(); toast('✓ Anggaran tersimpan'); }
 };
+$('daftarDompet').onclick = e => {
+  const b = e.target.closest('[data-dompet]'); if (!b) return;
+  dompet = b.dataset.dompet; sudahPilih = true; tulis('dompet-pilihan', dompet);
+  $('pemilih').hidden = true; $('app').hidden = false; $('nav').hidden = false;
+  $('sumber').value = dompet; isiPos(); gambar(); buka('beranda');
+};
 $('aksi').onclick = e => {
   const b = e.target.closest('[data-aksi]'); if (!b) return;
-  $('jenis').value = b.dataset.aksi; isiPos(); $('tanggal').value = hariIni(); buka('catat'); $('nominal').focus();
+  $('sumber').value = dompet; $('jenis').value = b.dataset.aksi; isiPos(); $('tanggal').value = hariIni(); buka('catat'); $('nominal').focus();
 };
 $('saring').onclick = e => {
   const b = e.target.closest('[data-f]'); if (!b) return;
